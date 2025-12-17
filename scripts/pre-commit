@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+############################################
+# Config
+############################################
+ORG="srudyka"
+REPO="devops-scripts"
+INSTALL_SCRIPT_URL="https://raw.githubusercontent.com/$ORG/$REPO/main/scripts/install-gitleaks.sh"
+
+############################################
+# Enable / Disable via git config
+############################################
+ENABLED="$(git config --bool gitleaks.enabled || echo false)"
+
+if [[ "$ENABLED" != "true" ]]; then
+  exit 0
+fi
+
+############################################
+# Check gitleaks
+############################################
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Gitleaks not found. Installing..."
+  curl -sSL "$INSTALL_SCRIPT_URL" | sh
+fi
+
+############################################
+# Run scan
+############################################
+echo "Running gitleaks pre-commit scan..."
+
+if ! gitleaks detect --redact=20 --verbose; then
+  echo
+  echo "Secrets detected. Commit aborted."
+  echo
+  echo "To disable temporarily:"
+  echo "  git config gitleaks.enabled false"
+  echo
+  exit 1
+fi
+
+echo "No secrets detected"
+exit 0
